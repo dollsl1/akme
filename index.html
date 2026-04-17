@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Akmê — Légendes du Roc de Chère</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --deep:   #051E29;
+      --mid:    #216483;
+      --accent: #E5F25F;
+      --cream:  #FDE7C2;
+      --dark:   #020F14;
+      --glass:  rgba(33, 100, 131, 0.18);
+      --glass-border: rgba(253, 231, 194, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%; width: 100%;
+      background: var(--deep);
+      color: var(--cream);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── SPLASH ─────────────────────────────────────────────── */
+    #splash {
+      position: fixed; inset: 0; z-index: 9999;
+      background: var(--dark);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 0;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    #splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+
+    .splash-emblem {
+      width: 88px; height: 88px;
+      background: var(--accent);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 48px rgba(229,242,95,.45), 0 0 96px rgba(229,242,95,.2);
+      margin-bottom: 24px;
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 48px rgba(229,242,95,.45), 0 0 96px rgba(229,242,95,.2); }
+      50%       { box-shadow: 0 0 72px rgba(229,242,95,.7), 0 0 140px rgba(229,242,95,.35); }
+    }
+
+    .splash-title {
+      font-family: 'Cinzel', serif;
+      font-size: 3rem; font-weight: 900;
+      color: var(--cream);
+      letter-spacing: 0.12em;
+      line-height: 1;
+    }
+    .splash-subtitle {
+      font-family: 'Cinzel', serif;
+      font-size: 0.75rem; font-weight: 400;
+      color: var(--mid);
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      margin-top: 8px;
+    }
+    .splash-tagline {
+      font-size: 0.875rem; font-weight: 300;
+      color: rgba(253,231,194,.55);
+      margin-top: 32px;
+      text-align: center;
+      max-width: 260px;
+      line-height: 1.6;
+    }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--accent);
+      color: var(--dark);
+      font-family: 'Cinzel', serif;
+      font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 14px 32px;
+      border: none; border-radius: 100px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      margin-top: 48px;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(229,242,95,.4); }
+    .btn-primary:active { transform: translateY(0); }
+
+    /* ── APP SHELL ───────────────────────────────────────────── */
+    #app {
+      display: none;
+      flex-direction: column;
+      height: 100%; height: 100dvh;
+      position: relative;
+    }
+    #app.visible { display: flex; }
+
+    /* ── HEADER ─────────────────────────────────────────────── */
+    #topbar {
+      flex-shrink: 0;
+      background: var(--dark);
+      border-bottom: 1px solid var(--glass-border);
+      padding: 12px 16px 10px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .topbar-brand {
+      font-family: 'Cinzel', serif;
+      font-size: 1.25rem; font-weight: 900;
+      color: var(--cream);
+      letter-spacing: 0.08em;
+    }
+    .topbar-brand span { color: var(--accent); }
+    .topbar-xp {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .xp-bar-wrap {
+      width: 90px; height: 6px;
+      background: rgba(255,255,255,.1);
+      border-radius: 100px; overflow: hidden;
+    }
+    .xp-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 100px;
+      transition: width 0.6s cubic-bezier(.4,0,.2,1);
+    }
+    .xp-label {
+      font-size: 0.7rem; font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .lvl-badge {
+      width: 26px; height: 26px;
+      background: var(--mid);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Cinzel', serif;
+      font-size: 0.65rem; font-weight: 700;
+      color: var(--cream);
+    }
+
+    /* ── SCREENS ────────────────────────────────────────────── */
+    .screen {
+      flex: 1; overflow: hidden;
+      position: relative;
+      display: none;
+    }
+    .screen.active { display: flex; flex-direction: column; }
+
+    /* ── MAP SCREEN ─────────────────────────────────────────── */
+    #screen-map { position: relative; }
+    #map {
+      flex: 1;
+      z-index: 1;
+    }
+    /* Override Leaflet dark theme */
+    .leaflet-container {
+      background: #020F14 !important;
+    }
+
+    /* Custom Leaflet Controls */
+    .leaflet-control-zoom {
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 8px !important;
+      overflow: hidden;
+    }
+    .leaflet-control-zoom a {
+      background: var(--dark) !important;
+      color: var(--cream) !important;
+      border: none !important;
+    }
+    .leaflet-control-zoom a:hover { background: var(--mid) !important; }
+
+    /* Route info pill */
+    .map-info-pill {
+      position: absolute;
+      top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 400;
+      background: rgba(2,15,20,.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 100px;
+      padding: 6px 16px;
+      display: flex; align-items: center; gap: 16px;
+      pointer-events: none;
+    }
+    .pill-stat {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.72rem; font-weight: 500;
+      color: var(--cream);
+    }
+    .pill-stat svg { width: 13px; height: 13px; stroke: var(--accent); }
+
+    /* ── LORE BOTTOM SHEET ──────────────────────────────────── */
+    #lore-sheet {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      z-index: 500;
+      background: var(--dark);
+      border-top: 1px solid var(--glass-border);
+      border-radius: 20px 20px 0 0;
+      padding: 0 20px 20px;
+      transform: translateY(100%);
+      transition: transform 0.4s cubic-bezier(.4,0,.2,1);
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    #lore-sheet.open { transform: translateY(0); }
+
+    .sheet-handle {
+      width: 40px; height: 4px;
+      background: rgba(255,255,255,.15);
+      border-radius: 100px;
+      margin: 12px auto 20px;
+    }
+    .lore-type-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(33,100,131,.3);
+      border: 1px solid rgba(33,100,131,.5);
+      border-radius: 100px;
+      padding: 3px 10px;
+      font-size: 0.65rem; font-weight: 600;
+      color: var(--mid);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .lore-site-name {
+      font-family: 'Cinzel', serif;
+      font-size: 1.3rem; font-weight: 700;
+      color: var(--cream);
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+    .lore-distance {
+      font-size: 0.72rem; color: rgba(253,231,194,.45);
+      margin-bottom: 16px;
+    }
+    .lore-text {
+      font-size: 0.875rem; font-weight: 300;
+      color: rgba(253,231,194,.8);
+      line-height: 1.75;
+      margin-bottom: 20px;
+    }
+    .lore-xp-reward {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(229,242,95,.08);
+      border: 1px solid rgba(229,242,95,.2);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .lore-xp-reward svg { width: 18px; height: 18px; stroke: var(--accent); flex-shrink: 0; }
+    .lore-xp-text { font-size: 0.8rem; color: var(--accent); font-weight: 500; }
+    .btn-unlock {
+      width: 100%;
+      background: var(--accent);
+      color: var(--dark);
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem; font-weight: 700;
+      letter-spacing: 0.08em;
+      border: none; border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-unlock:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(229,242,95,.3); }
+    .btn-unlock:disabled {
+      background: rgba(229,242,95,.25);
+      color: rgba(2,15,20,.5);
+      cursor: default;
+      transform: none; box-shadow: none;
+    }
+    .btn-close-sheet {
+      position: absolute; top: 16px; right: 20px;
+      width: 28px; height: 28px;
+      background: rgba(255,255,255,.08);
+      border: none; border-radius: 50%;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--cream);
+    }
+
+    /* ── LORE MARKER ────────────────────────────────────────── */
+    .lore-marker {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid var(--accent);
+      background: var(--dark);
+      box-shadow: 0 0 12px rgba(229,242,95,.5), 0 0 24px rgba(229,242,95,.2);
+      font-size: 16px;
+      cursor: pointer;
+      transition: transform 0.2s;
+      animation: marker-pulse 3s ease-in-out infinite;
+    }
+    .lore-marker.unlocked {
+      border-color: var(--mid);
+      background: rgba(33,100,131,.3);
+      box-shadow: 0 0 8px rgba(33,100,131,.4);
+      animation: none;
+    }
+    @keyframes marker-pulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(229,242,95,.5), 0 0 24px rgba(229,242,95,.2); }
+      50% { box-shadow: 0 0 20px rgba(229,242,95,.8), 0 0 40px rgba(229,242,95,.4); }
+    }
+
+    /* ── QUESTS SCREEN ──────────────────────────────────────── */
+    #screen-quests {
+      overflow-y: auto;
+      padding: 0;
+    }
+    .quests-header {
+      padding: 20px 20px 12px;
+      background: var(--dark);
+      border-bottom: 1px solid var(--glass-border);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .quests-header h2 {
+      font-family: 'Cinzel', serif;
+      font-size: 1.1rem; font-weight: 700;
+      color: var(--cream);
+    }
+    .quests-header p {
+      font-size: 0.75rem; color: rgba(253,231,194,.5);
+      margin-top: 4px;
+    }
+    .region-progress {
+      margin: 16px 20px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .region-title {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .region-name {
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem; font-weight: 600; color: var(--cream);
+    }
+    .region-pct { font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+    .region-bar {
+      height: 6px; background: rgba(255,255,255,.08);
+      border-radius: 100px; overflow: hidden;
+    }
+    .region-bar-fill {
+      height: 100%; background: linear-gradient(90deg, var(--mid), var(--accent));
+      border-radius: 100px;
+      transition: width 0.8s cubic-bezier(.4,0,.2,1);
+    }
+
+    .quests-list { padding: 8px 20px 100px; display: flex; flex-direction: column; gap: 12px; }
+    .quest-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 16px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .quest-card::before {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--accent);
+      border-radius: 0 2px 2px 0;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .quest-card.active::before { opacity: 1; }
+    .quest-card.completed {
+      border-color: rgba(33,100,131,.4);
+      background: rgba(33,100,131,.08);
+    }
+    .quest-card.completed::before { background: var(--mid); opacity: 1; }
+    .quest-card-header {
+      display: flex; align-items: flex-start; gap: 12px;
+    }
+    .quest-icon {
+      width: 40px; height: 40px; flex-shrink: 0;
+      background: rgba(229,242,95,.1);
+      border: 1px solid rgba(229,242,95,.2);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .quest-card.completed .quest-icon {
+      background: rgba(33,100,131,.2);
+      border-color: rgba(33,100,131,.4);
+    }
+    .quest-meta { flex: 1; }
+    .quest-name {
+      font-family: 'Cinzel', serif;
+      font-size: 0.875rem; font-weight: 600; color: var(--cream);
+      line-height: 1.3; margin-bottom: 4px;
+    }
+    .quest-site {
+      font-size: 0.7rem; color: rgba(253,231,194,.5);
+    }
+    .quest-status {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.7rem; font-weight: 600;
+    }
+    .quest-status.done { color: var(--mid); }
+    .quest-status.active { color: var(--accent); }
+    .quest-status.locked { color: rgba(253,231,194,.25); }
+    .quest-desc {
+      font-size: 0.78rem; color: rgba(253,231,194,.55);
+      line-height: 1.55; margin-top: 10px;
+    }
+    .quest-reward {
+      display: flex; align-items: center; gap: 6px;
+      margin-top: 10px;
+      font-size: 0.72rem; color: var(--accent); font-weight: 500;
+    }
+
+    /* ── TRAIL TIMELINE ─────────────────────────────────────── */
+    .trail-timeline {
+      padding: 0 20px 4px;
+      display: flex; align-items: center; gap: 0;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .trail-timeline::-webkit-scrollbar { display: none; }
+    .timeline-step {
+      display: flex; flex-direction: column; align-items: center;
+      flex: 1; min-width: 52px; cursor: pointer;
+    }
+    .timeline-dot {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--dark);
+      border: 2px solid rgba(253,231,194,.15);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      position: relative; z-index: 2;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .timeline-step.done .timeline-dot {
+      border-color: var(--mid);
+      background: rgba(33,100,131,.3);
+    }
+    .timeline-step.current .timeline-dot {
+      border-color: var(--accent);
+      box-shadow: 0 0 10px rgba(229,242,95,.5);
+    }
+    .timeline-line {
+      flex: 1; height: 2px;
+      background: rgba(253,231,194,.1);
+      margin-top: -14px; /* align with dot center */
+      position: relative; z-index: 1;
+    }
+    .timeline-line.done { background: var(--mid); }
+    .timeline-km {
+      font-size: 0.58rem; color: rgba(253,231,194,.35);
+      margin-top: 5px; text-align: center;
+    }
+    .timeline-step.current .timeline-km { color: var(--accent); }
+    .timeline-step.done .timeline-km { color: var(--mid); }
+
+    /* ── CHARACTER SCREEN ───────────────────────────────────── */
+    #screen-perso { overflow-y: auto; }
+    .perso-scroll { padding: 20px 20px 100px; }
+    .perso-hero {
+      background: linear-gradient(135deg, var(--mid) 0%, var(--dark) 100%);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 24px;
+      display: flex; flex-direction: column; align-items: center;
+      text-align: center;
+      margin-bottom: 20px;
+      position: relative; overflow: hidden;
+    }
+    .perso-hero::after {
+      content: '';
+      position: absolute; bottom: -40px; right: -40px;
+      width: 150px; height: 150px;
+      background: radial-gradient(circle, rgba(229,242,95,.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .perso-avatar {
+      width: 80px; height: 80px;
+      background: var(--dark);
+      border: 3px solid var(--accent);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 36px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 24px rgba(229,242,95,.35);
+    }
+    .perso-name {
+      font-family: 'Cinzel', serif;
+      font-size: 1.3rem; font-weight: 700; color: var(--cream);
+    }
+    .perso-class {
+      font-size: 0.75rem; font-weight: 500;
+      color: var(--accent); letter-spacing: 0.12em;
+      text-transform: uppercase; margin-top: 4px;
+    }
+    .perso-xp-section { margin-top: 16px; width: 100%; }
+    .perso-xp-label {
+      display: flex; justify-content: space-between;
+      font-size: 0.72rem; color: rgba(253,231,194,.6);
+      margin-bottom: 6px;
+    }
+    .perso-xp-bar {
+      width: 100%; height: 8px;
+      background: rgba(255,255,255,.1);
+      border-radius: 100px; overflow: hidden;
+    }
+    .perso-xp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--mid), var(--accent));
+      border-radius: 100px;
+      transition: width 0.8s cubic-bezier(.4,0,.2,1);
+    }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 10px; margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+    .stat-val {
+      font-family: 'Cinzel', serif;
+      font-size: 1.4rem; font-weight: 700;
+      color: var(--accent);
+    }
+    .stat-key {
+      font-size: 0.65rem; color: rgba(253,231,194,.5);
+      margin-top: 4px; text-transform: uppercase; letter-spacing: 0.08em;
+    }
+
+    .section-title {
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem; font-weight: 600;
+      color: rgba(253,231,194,.5);
+      letter-spacing: 0.1em; text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .achievements-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 10px; margin-bottom: 20px;
+    }
+    .achievement {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 12px 8px;
+      text-align: center;
+      transition: border-color 0.2s;
+    }
+    .achievement.earned { border-color: rgba(229,242,95,.3); }
+    .achievement-icon { font-size: 22px; margin-bottom: 6px; }
+    .achievement-name {
+      font-size: 0.6rem; color: rgba(253,231,194,.5);
+      line-height: 1.3;
+    }
+    .achievement.earned .achievement-name { color: var(--cream); }
+    .achievement.locked .achievement-icon { filter: grayscale(1) opacity(0.3); }
+
+    /* ── BOTTOM NAV ─────────────────────────────────────────── */
+    #bottom-nav {
+      flex-shrink: 0;
+      background: var(--dark);
+      border-top: 1px solid var(--glass-border);
+      display: flex;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+    .nav-btn {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 4px;
+      padding: 10px 0;
+      background: none; border: none;
+      cursor: pointer;
+      color: rgba(253,231,194,.35);
+      font-size: 0.6rem; font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+      font-family: 'Inter', sans-serif;
+    }
+    .nav-btn svg { width: 22px; height: 22px; stroke-width: 1.5; transition: stroke 0.2s; }
+    .nav-btn.active { color: var(--accent); }
+    .nav-btn.active svg { stroke: var(--accent); }
+
+    /* ── XP TOAST ───────────────────────────────────────────── */
+    #xp-toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      z-index: 9998;
+      background: var(--accent);
+      color: var(--dark);
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem; font-weight: 700;
+      padding: 8px 20px;
+      border-radius: 100px;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #xp-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── SCROLLBAR ──────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(253,231,194,.15); border-radius: 100px; }
+  </style>
+</head>
+<body>
+
+<!-- ░░ SPLASH ░░ -->
+<div id="splash">
+  <div class="splash-emblem">
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M22 4L26.5 16H38.5L28.5 23.5L32 36L22 28.5L12 36L15.5 23.5L5.5 16H17.5L22 4Z" fill="#051E29" stroke="#051E29" stroke-width="1"/>
+      <circle cx="22" cy="20" r="5" fill="#051E29"/>
+    </svg>
+  </div>
+  <div class="splash-title">Akmê</div>
+  <div class="splash-subtitle">Légendes Vivantes</div>
+  <p class="splash-tagline">Partez à la découverte des mythes enfouis dans les sentiers de Haute-Savoie</p>
+  <button class="btn-primary" onclick="startApp()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    Commencer l'aventure
+  </button>
+</div>
+
+<!-- ░░ XP TOAST ░░ -->
+<div id="xp-toast">+ 150 XP</div>
+
+<!-- ░░ APP ░░ -->
+<div id="app">
+
+  <!-- TOP BAR -->
+  <header id="topbar">
+    <div class="topbar-brand">Ak<span>mê</span></div>
+    <div class="topbar-xp">
+      <div class="lvl-badge" id="lvl-badge">1</div>
+      <div>
+        <div class="xp-label" id="xp-label">0 / 300 XP</div>
+        <div class="xp-bar-wrap"><div class="xp-bar-fill" id="xp-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SCREEN: MAP -->
+  <div class="screen active" id="screen-map">
+    <div id="map"></div>
+
+    <!-- Route info pill -->
+    <div class="map-info-pill">
+      <div class="pill-stat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0"/><polyline points="12 8 12 12 14 14"/></svg>
+        ~3h
+      </div>
+      <div class="pill-stat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        8.2 km
+      </div>
+      <div class="pill-stat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        +340 m
+      </div>
+    </div>
+
+    <!-- Lore Bottom Sheet -->
+    <div id="lore-sheet">
+      <div class="sheet-handle"></div>
+      <button class="btn-close-sheet" onclick="closeSheet()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="lore-type-tag" id="sheet-tag">Site légendaire</div>
+      <div class="lore-site-name" id="sheet-name">—</div>
+      <div class="lore-distance" id="sheet-dist">À 120m de votre position</div>
+      <p class="lore-text" id="sheet-text">—</p>
+      <div class="lore-xp-reward">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span class="lore-xp-text" id="sheet-xp">+150 XP à débloquer ce site</span>
+      </div>
+      <button class="btn-unlock" id="btn-unlock" onclick="unlockCurrentSite()">
+        Débloquer le lore — Simuler la proximité
+      </button>
+    </div>
+  </div>
+
+  <!-- SCREEN: QUESTS -->
+  <div class="screen" id="screen-quests">
+    <div class="quests-header">
+      <h2>La Dame d'Angon</h2>
+      <p id="quests-sub">0 / 5 chapitres lus</p>
+    </div>
+    <!-- Trail timeline -->
+    <div class="trail-timeline" id="trail-timeline"></div>
+    <div style="overflow-y:auto; flex:1;">
+      <!-- Prologue card -->
+      <div style="margin:12px 20px 0;background:rgba(33,100,131,.15);border:1px solid rgba(33,100,131,.3);border-radius:14px;padding:14px 16px;">
+        <div style="font-family:'Cinzel',serif;font-size:0.65rem;font-weight:600;color:var(--mid);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Prologue</div>
+        <p style="font-size:0.8rem;color:rgba(253,231,194,.7);line-height:1.65;font-style:italic;" id="prologue-text"></p>
+      </div>
+      <div class="region-progress">
+        <div class="region-title">
+          <span class="region-name">Roc de Chère · Talloires</span>
+          <span class="region-pct" id="region-pct">0%</span>
+        </div>
+        <div class="region-bar"><div class="region-bar-fill" id="region-bar" style="width:0%"></div></div>
+      </div>
+      <div class="quests-list" id="quests-list"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN: CHARACTER -->
+  <div class="screen" id="screen-perso">
+    <div class="perso-scroll" style="overflow-y:auto;flex:1;">
+      <div class="perso-hero">
+        <div class="perso-avatar">🧙</div>
+        <div class="perso-name">Éclaireur des Légendes</div>
+        <div class="perso-class" id="perso-class">Novice · Niveau 1</div>
+        <div class="perso-xp-section">
+          <div class="perso-xp-label">
+            <span>Expérience</span>
+            <span id="perso-xp-num">0 / 300 XP</span>
+          </div>
+          <div class="perso-xp-bar"><div class="perso-xp-fill" id="perso-xp-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="stat-sites">0</div>
+          <div class="stat-key">Chapitres<br>lus</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-quests">0</div>
+          <div class="stat-key">Quêtes<br>achevées</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-xp">0</div>
+          <div class="stat-key">XP<br>Total</div>
+        </div>
+      </div>
+
+      <div class="section-title">Hauts faits</div>
+      <div class="achievements-grid" id="achievements-grid"></div>
+
+      <div class="section-title" style="margin-top:8px;">Itinéraires terminés</div>
+      <div style="background:var(--glass);border:1px solid var(--glass-border);border-radius:14px;padding:16px;display:flex;align-items:center;gap:12px;">
+        <div style="font-size:28px;">🌑</div>
+        <div>
+          <div style="font-family:'Cinzel',serif;font-size:0.875rem;font-weight:600;color:var(--cream)">La Dame d'Angon</div>
+          <div style="font-size:0.72rem;color:rgba(253,231,194,.45);margin-top:3px">Roc de Chère · 8.2 km · 5 chapitres</div>
+          <div style="margin-top:6px;">
+            <div style="height:4px;background:rgba(255,255,255,.08);border-radius:100px;overflow:hidden;width:140px;">
+              <div id="trail-bar" style="height:100%;background:linear-gradient(90deg,var(--mid),var(--accent));border-radius:100px;transition:width .8s;width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav id="bottom-nav">
+    <button class="nav-btn active" id="nav-map" onclick="switchTab('map')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+        <line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
+      </svg>
+      Carte
+    </button>
+    <button class="nav-btn" id="nav-quests" onclick="switchTab('quests')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.5 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7.5L14.5 2z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="9" y1="13" x2="15" y2="13"/>
+        <line x1="9" y1="17" x2="12" y2="17"/>
+      </svg>
+      Quêtes
+    </button>
+    <button class="nav-btn" id="nav-perso" onclick="switchTab('perso')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+      Personnage
+    </button>
+  </nav>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════
+
+const GPX_TRACK = [
+  [45.85099,6.20389],[45.85082,6.20402],[45.85060,6.20401],[45.85043,6.20371],
+  [45.85018,6.20370],[45.84995,6.20356],[45.84970,6.20341],[45.84943,6.20332],
+  [45.84918,6.20314],[45.84900,6.20308],[45.84868,6.20299],[45.84846,6.20315],
+  [45.84836,6.20311],[45.84857,6.20274],[45.84859,6.20255],[45.84867,6.20231],
+  [45.84870,6.20214],[45.84866,6.20176],[45.84857,6.20160],[45.84852,6.20141],
+  [45.84846,6.20131],[45.84831,6.20119],[45.84815,6.20115],[45.84795,6.20124],
+  [45.84771,6.20145],[45.84747,6.20153],[45.84733,6.20159],[45.84713,6.20174],
+  [45.84692,6.20181],[45.84667,6.20179],[45.84640,6.20182],[45.84613,6.20194],
+  [45.84589,6.20189],[45.84574,6.20197],[45.84551,6.20195],[45.84530,6.20181],
+  [45.84510,6.20178],[45.84485,6.20172],[45.84453,6.20174],[45.84422,6.20192],
+  [45.84400,6.20219],[45.84382,6.20227],[45.84359,6.20239],[45.84335,6.20256],
+  [45.84310,6.20243],[45.84317,6.20253],[45.84339,6.20278],[45.84301,6.20295],
+  [45.84267,6.20288],[45.84242,6.20257],[45.84215,6.20131],[45.84216,6.20100],
+  [45.84209,6.20031],[45.84218,6.19998],[45.84229,6.19937],[45.84242,6.19878],
+  [45.84261,6.19841],[45.84289,6.19769],[45.84312,6.19721],[45.84335,6.19687],
+  [45.84356,6.19629],[45.84378,6.19591],[45.84394,6.19560],[45.84416,6.19500],
+  [45.84444,6.19411],[45.84464,6.19368],[45.84490,6.19348],[45.84513,6.19316],
+  [45.84544,6.19285],[45.84568,6.19259],[45.84596,6.19236],[45.84622,6.19211],
+  [45.84645,6.19196],[45.84673,6.19193],[45.84708,6.19190],[45.84724,6.19171],
+  [45.84737,6.19148],[45.84756,6.19135],[45.84778,6.19126],[45.84800,6.19123],
+  [45.84820,6.19123],[45.84852,6.19138],[45.84869,6.19158],[45.84884,6.19185],
+  [45.84911,6.19184],[45.84945,6.19099],[45.84939,6.19050],[45.84912,6.19043],
+  [45.84876,6.19068],[45.84850,6.19116],[45.84832,6.19125],[45.84791,6.19126],
+  [45.84762,6.19131],[45.84728,6.19162],[45.84694,6.19193],[45.84657,6.19195],
+  [45.84625,6.19205],[45.84591,6.19234],[45.84556,6.19266],[45.84520,6.19300],
+  [45.84495,6.19337],[45.84466,6.19366],[45.84432,6.19436],[45.84409,6.19501],
+  [45.84384,6.19556],[45.84357,6.19623],[45.84332,6.19678],[45.84307,6.19718],
+  [45.84285,6.19771],[45.84266,6.19818],[45.84249,6.19858],[45.84231,6.19896],
+  [45.84217,6.19977],[45.84205,6.20035],[45.84210,6.20092],[45.84215,6.20153],
+  [45.84221,6.20183],[45.84228,6.20233],[45.84238,6.20268],[45.84239,6.20283],
+  [45.84284,6.20282],[45.84291,6.20278],[45.84303,6.20293],[45.84320,6.20300],
+  [45.84336,6.20284],[45.84344,6.20271],[45.84352,6.20288],[45.84354,6.20363],
+  [45.84353,6.20391],[45.84372,6.20372],[45.84385,6.20374],[45.84383,6.20380],
+  [45.84380,6.20399],[45.84392,6.20403],[45.84404,6.20397],[45.84422,6.20395],
+  [45.84453,6.20402],[45.84480,6.20401],[45.84504,6.20400],[45.84528,6.20393],
+  [45.84544,6.20416],[45.84566,6.20434],[45.84603,6.20435],[45.84636,6.20439],
+  [45.84673,6.20454],[45.84712,6.20477],[45.84741,6.20479],[45.84776,6.20463],
+  [45.84802,6.20459],[45.84799,6.20472],[45.84793,6.20516],[45.84813,6.20510],
+  [45.84848,6.20498],[45.84878,6.20486],[45.84902,6.20475],[45.84940,6.20453],
+  [45.84962,6.20438],[45.84988,6.20420],[45.85022,6.20401],[45.85048,6.20389],
+  [45.85097,6.20397],[45.85099,6.20396]
+];
+
+// ── La Dame d'Angon — 5 chapitres d'une seule légende ──────────
+// Chaque site est un point du tracé GPX où la légende de Bernoline se dévoile.
+// Placés sur le tracé réel : Talloires → montée → Roc de Chère.
+const QUEST_TITLE   = "La Dame d'Angon";
+const QUEST_PROLOGUE = "Bernoline était châtelaine du village d'Angon, sur la rive est du lac d'Annecy. Un soir, son mari jura de lui décrocher une étoile. Il ne revint jamais. Ce sentier retrace les derniers pas de celle qui le chercha — et se perdit à son tour.";
+
+const LORE_SITES = [
+  {
+    id: 'depart',
+    order: 1,
+    km: '1.2 km',
+    chapter: 'Chapitre I',
+    name: 'Le Serment du Lac',
+    type: 'Chapitre I · Le village d\'Angon',
+    icon: '🏰',
+    // GPX_TRACK index ~15 — départ depuis les hauteurs de Talloires
+    lat: 45.84866, lon: 6.20176,
+    xp: 100,
+    text: "Ici commençait le domaine de Bernoline. Le village d'Angon s'étirait au bord de l'eau, en contrebas du roc. Son mari, jeune châtelain impatient, lui avait juré un soir de pleine lune : « Je t'apporterai une étoile avant l'aurore. » Les villageois l'avaient vu s'enfoncer dans la forêt. Personne ne l'avait vu en ressortir.",
+    quest: 'Le Serment du Lac',
+    questDesc: "Depuis ce point, observez le lac d'Annecy. C'est ici que Bernoline attendit son mari toute une nuit, les yeux fixés sur l'eau.",
+  },
+  {
+    id: 'foret',
+    order: 2,
+    km: '2.8 km',
+    chapter: 'Chapitre II',
+    name: 'La Forêt du Châtelain',
+    type: 'Chapitre II · La disparition',
+    icon: '🌲',
+    // GPX_TRACK index ~35 — section forestière dense
+    lat: 45.84551, lon: 6.20195,
+    xp: 150,
+    text: "C'est quelque part dans cette forêt que le diable intercepta le châtelain. Le marché fut simple : une âme contre une étoile filante capturée dans un bocal de verre. L'homme accepta. Il avait tort. Le diable ne livre jamais ce qu'il promet — il retient l'âme et rend le bocal vide. Bernoline attendit encore trois jours avant de monter chercher elle-même.",
+    quest: 'La Forêt du Châtelain',
+    questDesc: "Traversez cette section boisée sans vous retourner — c'est ce que les anciens recommandaient aux passants pressés de rentrer avant la nuit.",
+  },
+  {
+    id: 'pacte',
+    order: 3,
+    km: '4.5 km',
+    chapter: 'Chapitre III',
+    name: 'Le Carrefour du Pacte',
+    type: 'Chapitre III · Le diable',
+    icon: '🔱',
+    // GPX_TRACK index ~60 — croisée des chemins, arc ouest du tracé
+    lat: 45.84229, lon: 6.19937,
+    xp: 175,
+    text: "Le diable apparut à Bernoline à cet endroit précis, là où le sentier bifurque sans raison visible. Il lui proposa un pacte : elle disposerait d'une heure, au crépuscule du lendemain, pour reconnaître son mari parmi une procession de cent hommes aux visages voilés. Si elle choisissait le bon, il était libre. Si elle échouait, son âme à elle rejoindrait la sienne. Elle accepta sans hésiter.",
+    quest: 'Le Carrefour du Pacte',
+    questDesc: "Marquez une pause à ce carrefour. Regardez les deux chemins. Lequel prendriez-vous si tout dépendait de votre choix ?",
+  },
+  {
+    id: 'epreuve',
+    order: 4,
+    km: '6.1 km',
+    chapter: 'Chapitre IV',
+    name: 'L\'Épreuve des Visages',
+    type: 'Chapitre IV · L\'échec',
+    icon: '👁',
+    // GPX_TRACK index ~113 — montée raide vers le sommet
+    lat: 45.84303, lon: 6.20293,
+    xp: 225,
+    text: "Le lendemain, cent hommes masqués défilèrent. Bernoline scrutait chaque silhouette, chaque démarche, chaque geste. Au quatre-vingt-dix-neuvième, elle crut reconnaître l'épaisseur de ses épaules. Elle désigna le mauvais. Le diable rit. Son mari était le centième. Elle l'avait vu. Elle avait hésité. Elle avait choisi l'autre. Le diable dit : « Le doute, c'est déjà une forme d'oubli. »",
+    quest: "L'Épreuve des Visages",
+    questDesc: "En montant cette pente, comptez vos pas jusqu'à cent. C'est le nombre d'hommes que Bernoline dut affronter.",
+  },
+  {
+    id: 'saut',
+    order: 5,
+    km: '7.2 km',
+    chapter: 'Chapitre V',
+    name: 'Le Saut de Bernoline',
+    type: 'Chapitre V · Le Roc de Chère · 663m',
+    icon: '🌑',
+    // GPX_TRACK index ~129 — sommet du Roc de Chère, point de vue sur le lac
+    lat: 45.84353, lon: 6.20391,
+    xp: 350,
+    text: "Depuis ce promontoire, Bernoline regarda le lac une dernière fois. Elle sauta. Les pêcheurs du XIXe siècle racontaient qu'elle hantait toujours les profondeurs — la Dame d'Angon — attirant vers le fond les jeunes hommes qui ressemblaient à son mari disparu. On dit que par nuit calme, quand le lac est parfaitement noir, on peut voir une lumière monter des profondeurs depuis la rive d'Angon. Ne fixez pas trop longtemps.",
+    quest: 'Le Saut de Bernoline',
+    questDesc: "Photographiez le lac depuis ce promontoire. C'est l'image qu'elle a emportée avec elle.",
+  }
+];
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+const state = {
+  xp: 0,
+  level: 1,
+  unlocked: new Set(),
+  currentSite: null,
+  map: null,
+  markers: {}
+};
+
+const XP_PER_LEVEL = [0, 300, 700, 1300, 2100, 3200];
+
+// ═══════════════════════════════════════════════
+//  SPLASH
+// ═══════════════════════════════════════════════
+function startApp() {
+  const splash = document.getElementById('splash');
+  splash.classList.add('out');
+  setTimeout(() => {
+    splash.style.display = 'none';
+    const app = document.getElementById('app');
+    app.classList.add('visible');
+    initMap();
+    renderQuests();
+    renderAchievements();
+    updateUI();
+    // Démarrage auto de la géoloc
+    setTimeout(startGeolocation, 800);
+  }, 600);
+}
+
+// ═══════════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════════
+function initMap() {
+  const map = L.map('map', {
+    center: [45.845, 6.198],
+    zoom: 14,
+    zoomControl: true,
+    attributionControl: false
+  });
+
+  // Dark tile layer (CartoDB Dark Matter)
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    subdomains: 'abcd'
+  }).addTo(map);
+
+  L.control.attribution({ prefix: false, position: 'bottomleft' })
+    .addAttribution('© <a href="https://carto.com">CARTO</a> © <a href="https://openstreetmap.org">OSM</a>')
+    .addTo(map);
+
+  // Draw GPX track — glow effect (2 layers)
+  const trackOpts = { color: '#216483', weight: 3, opacity: 0.5, smoothFactor: 1.5 };
+  const glowOpts  = { color: '#E5F25F', weight: 2, opacity: 0.9, smoothFactor: 1.5, dashArray: null };
+
+  L.polyline(GPX_TRACK, trackOpts).addTo(map);
+  L.polyline(GPX_TRACK, glowOpts).addTo(map);
+
+  // Start/End markers
+  const startIcon = L.divIcon({
+    html: `<div style="width:14px;height:14px;background:#E5F25F;border:2px solid #051E29;border-radius:50%;box-shadow:0 0 8px rgba(229,242,95,.8)"></div>`,
+    iconSize: [14,14], iconAnchor: [7,7], className: ''
+  });
+  L.marker(GPX_TRACK[0], { icon: startIcon }).addTo(map)
+    .bindTooltip('Départ / Arrivée', { className: 'leaflet-tooltip-dark', direction: 'top', offset: [0, -10] });
+
+  // Lore site markers
+  LORE_SITES.forEach(site => {
+    const el = document.createElement('div');
+    el.className = 'lore-marker';
+    el.innerHTML = site.icon;
+    el.title = site.name;
+
+    const icon = L.divIcon({ html: el.outerHTML, iconSize: [36,36], iconAnchor: [18,18], className: '' });
+    const marker = L.marker([site.lat, site.lon], { icon }).addTo(map);
+    marker.on('click', () => openSite(site.id));
+    state.markers[site.id] = { marker, el };
+  });
+
+  state.map = map;
+  addGeoButton();
+
+  // Prologue text
+  const proEl = document.getElementById('prologue-text');
+  if (proEl) proEl.textContent = QUEST_PROLOGUE;
+}
+
+function refreshMarker(siteId) {
+  const site = LORE_SITES.find(s => s.id === siteId);
+  const isUnlocked = state.unlocked.has(siteId);
+  const el = document.createElement('div');
+  el.className = 'lore-marker' + (isUnlocked ? ' unlocked' : '');
+  el.innerHTML = isUnlocked ? '✓' : site.icon;
+  const icon = L.divIcon({ html: el.outerHTML, iconSize: [36,36], iconAnchor: [18,18], className: '' });
+  state.markers[siteId].marker.setIcon(icon);
+  state.markers[siteId].marker.on('click', () => openSite(siteId));
+}
+
+// ═══════════════════════════════════════════════
+//  LORE SHEET
+// ═══════════════════════════════════════════════
+function openSite(id) {
+  const site = LORE_SITES.find(s => s.id === id);
+  if (!site) return;
+  state.currentSite = id;
+
+  document.getElementById('sheet-tag').textContent  = `${site.chapter} — La Dame d'Angon`;
+  document.getElementById('sheet-name').textContent = site.name;
+  document.getElementById('sheet-text').textContent = site.text;
+
+  const unlocked = state.unlocked.has(id);
+  const btn = document.getElementById('btn-unlock');
+  const xpEl = document.getElementById('sheet-xp');
+
+  if (unlocked) {
+    document.getElementById('sheet-dist').textContent = `✓ ${site.chapter} lu · à ${site.km} du départ`;
+    xpEl.textContent = 'Ce chapitre a été révélé';
+    btn.textContent = 'Chapitre déjà lu';
+    btn.disabled = true;
+  } else {
+    document.getElementById('sheet-dist').textContent = `${site.chapter}/V · à ${site.km} du départ`;
+    xpEl.textContent = `+${site.xp} XP — Lire ce chapitre`;
+    btn.textContent = 'Révéler ce chapitre — Simuler la proximité';
+    btn.disabled = false;
+  }
+
+  document.getElementById('lore-sheet').classList.add('open');
+}
+
+function closeSheet() {
+  document.getElementById('lore-sheet').classList.remove('open');
+  state.currentSite = null;
+}
+
+function unlockCurrentSite() {
+  const id = state.currentSite;
+  if (!id || state.unlocked.has(id)) return;
+  const site = LORE_SITES.find(s => s.id === id);
+
+  state.unlocked.add(id);
+  addXP(site.xp);
+  refreshMarker(id);
+  renderQuests();
+  updateUI();
+
+  // Update sheet
+  document.getElementById('sheet-dist').textContent = '✓ Site débloqué · Lore révélé';
+  document.getElementById('sheet-xp').textContent = 'Vous avez exploré ce site';
+  const btn = document.getElementById('btn-unlock');
+  btn.textContent = 'Déjà exploré';
+  btn.disabled = true;
+
+  showXPToast(`+ ${site.xp} XP`);
+}
+
+// ═══════════════════════════════════════════════
+//  XP & LEVEL
+// ═══════════════════════════════════════════════
+function addXP(amount) {
+  state.xp += amount;
+  const maxLevel = XP_PER_LEVEL.length - 1;
+  while (state.level < maxLevel && state.xp >= XP_PER_LEVEL[state.level]) {
+    state.level++;
+  }
+  updateUI();
+}
+
+function getXPForLevel(lvl) {
+  return XP_PER_LEVEL[Math.min(lvl, XP_PER_LEVEL.length - 1)];
+}
+
+function updateUI() {
+  const lvl     = state.level;
+  const xpNow   = state.xp;
+  const xpCurr  = getXPForLevel(lvl - 1);
+  const xpNext  = getXPForLevel(lvl);
+  const xpInLvl = xpNow - xpCurr;
+  const xpNeeded = xpNext - xpCurr;
+  const pct     = Math.min(100, (xpInLvl / xpNeeded) * 100);
+
+  const titles = ['', 'Novice', 'Pisteur', 'Conteur', 'Gardien', 'Archonte'];
+
+  document.getElementById('lvl-badge').textContent = lvl;
+  document.getElementById('xp-label').textContent  = `${xpNow} / ${xpNext} XP`;
+  document.getElementById('xp-bar').style.width    = pct + '%';
+
+  // Perso screen
+  document.getElementById('perso-class').textContent  = `${titles[lvl] || 'Archonte'} · Niveau ${lvl}`;
+  document.getElementById('perso-xp-num').textContent = `${xpNow} / ${xpNext} XP`;
+  document.getElementById('perso-xp-fill').style.width = pct + '%';
+
+  // Stats
+  const sitesCount  = state.unlocked.size;
+  const questsDone  = sitesCount; // 1 quest per site
+  document.getElementById('stat-sites').textContent  = sitesCount;
+  document.getElementById('stat-quests').textContent = questsDone;
+  document.getElementById('stat-xp').textContent     = xpNow;
+
+  // Region progress
+  const regionPct = Math.round((sitesCount / LORE_SITES.length) * 100);
+  document.getElementById('region-pct').textContent     = regionPct + '%';
+  document.getElementById('region-bar').style.width     = regionPct + '%';
+  document.getElementById('trail-bar').style.width      = regionPct + '%';
+
+  // Quests sub
+  const nextSite = LORE_SITES.find(s => !state.unlocked.has(s.id));
+  const subText = questsDone === LORE_SITES.length
+    ? 'Histoire complète — tous les chapitres révélés'
+    : nextSite
+      ? `${questsDone} / ${LORE_SITES.length} chapitres · Prochain : ${nextSite.chapter}`
+      : `${questsDone} / ${LORE_SITES.length} chapitres lus`;
+  document.getElementById('quests-sub').textContent = subText;
+  renderTimeline();
+
+  // Achievements
+  renderAchievements();
+}
+
+function showXPToast(msg) {
+  const t = document.getElementById('xp-toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ═══════════════════════════════════════════════
+//  QUESTS + TIMELINE
+// ═══════════════════════════════════════════════
+function renderTimeline() {
+  const tl = document.getElementById('trail-timeline');
+  tl.innerHTML = '';
+  LORE_SITES.forEach((site, i) => {
+    const done = state.unlocked.has(site.id);
+    // Next undone = current
+    const firstUndone = LORE_SITES.findIndex(s => !state.unlocked.has(s.id));
+    const isCurrent = i === firstUndone;
+
+    // Connector line before step (except first)
+    if (i > 0) {
+      const prevDone = state.unlocked.has(LORE_SITES[i-1].id);
+      const line = document.createElement('div');
+      line.className = 'timeline-line' + (prevDone ? ' done' : '');
+      tl.appendChild(line);
+    }
+
+    const step = document.createElement('div');
+    step.className = 'timeline-step' + (done ? ' done' : (isCurrent ? ' current' : ''));
+    step.innerHTML = `
+      <div class="timeline-dot">${done ? '✓' : site.icon}</div>
+      <div class="timeline-km">${site.km}</div>
+    `;
+    step.addEventListener('click', () => {
+      switchTab('map');
+      setTimeout(() => {
+        state.map.flyTo([site.lat, site.lon], 15, { animate: true, duration: 1 });
+        setTimeout(() => openSite(site.id), 900);
+      }, 100);
+    });
+    tl.appendChild(step);
+  });
+}
+
+function renderQuests() {
+  renderTimeline();
+  const container = document.getElementById('quests-list');
+  container.innerHTML = '';
+
+  LORE_SITES.forEach((site, i) => {
+    const done = state.unlocked.has(site.id);
+    // Determine if this is the "current" next step
+    const firstUndoneIdx = LORE_SITES.findIndex(s => !state.unlocked.has(s.id));
+    const isCurrent = i === firstUndoneIdx;
+
+    const card = document.createElement('div');
+    card.className = 'quest-card' + (done ? ' completed' : (isCurrent ? ' active' : ''));
+
+    const statusHtml = done
+      ? `<div class="quest-status done">
+           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Accomplie
+         </div>`
+      : isCurrent
+        ? `<div class="quest-status active">
+             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 8 12 12 14 14"/></svg> En cours
+           </div>`
+        : `<div class="quest-status locked">
+             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg> À venir
+           </div>`;
+
+    card.innerHTML = `
+      <div class="quest-card-header">
+        <div class="quest-icon">${site.icon}</div>
+        <div class="quest-meta">
+          <div style="font-size:0.62rem;font-weight:600;color:var(--mid);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:3px;">${site.chapter} · ${site.km}</div>
+          <div class="quest-name">${site.name}</div>
+        </div>
+        ${statusHtml}
+      </div>
+      <p class="quest-desc">${site.questDesc}</p>
+      <div class="quest-reward">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        ${done ? 'Chapitre lu' : `+ ${site.xp} XP`}
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      switchTab('map');
+      setTimeout(() => {
+        state.map.flyTo([site.lat, site.lon], 15, { animate: true, duration: 1 });
+        setTimeout(() => openSite(site.id), 900);
+      }, 100);
+    });
+    container.appendChild(card);
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  ACHIEVEMENTS
+// ═══════════════════════════════════════════════
+const ACHIEVEMENTS = [
+  { id: 'first',   icon: '🗺️',  name: 'Premier pas',     cond: () => state.unlocked.size >= 1 },
+  { id: 'half',    icon: '⚔️',  name: 'Mi-chemin',        cond: () => state.unlocked.size >= 3 },
+  { id: 'all',     icon: '👑',  name: 'Archonte',         cond: () => state.unlocked.size >= 5 },
+  { id: 'summit',  icon: '🏔️',  name: 'Sommet',           cond: () => state.unlocked.has('geant') },
+  { id: 'water',   icon: '💧',  name: 'Gardien de l\'eau', cond: () => state.unlocked.has('vouivre') },
+  { id: 'level3',  icon: '⭐',  name: 'Niveau 3',         cond: () => state.level >= 3 },
+  { id: 'xp500',   icon: '✨',  name: '500 XP',           cond: () => state.xp >= 500 },
+  { id: 'monk',    icon: '📿',  name: 'Monacal',          cond: () => state.unlocked.has('moine') },
+];
+
+function renderAchievements() {
+  const grid = document.getElementById('achievements-grid');
+  grid.innerHTML = '';
+  ACHIEVEMENTS.forEach(a => {
+    const earned = a.cond();
+    const el = document.createElement('div');
+    el.className = 'achievement ' + (earned ? 'earned' : 'locked');
+    el.innerHTML = `
+      <div class="achievement-icon">${a.icon}</div>
+      <div class="achievement-name">${a.name}</div>
+    `;
+    grid.appendChild(el);
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════
+function switchTab(tab) {
+  ['map','quests','perso'].forEach(t => {
+    const screen = document.getElementById('screen-' + (t === 'quests' ? 'quests' : (t === 'perso' ? 'perso' : 'map')));
+    const btn    = document.getElementById('nav-' + t);
+    if (t === tab) {
+      screen.classList.add('active');
+      btn.classList.add('active');
+    } else {
+      screen.classList.remove('active');
+      btn.classList.remove('active');
+    }
+  });
+  // Invalidate map size when switching back
+  if (tab === 'map' && state.map) {
+    setTimeout(() => state.map.invalidateSize(), 50);
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  GEOLOCATION
+// ═══════════════════════════════════════════════
+const GEO = {
+  watchId: null,
+  userMarker: null,
+  accuracyCircle: null,
+  lastPos: null,
+  UNLOCK_RADIUS_M: 80,   // mètres pour débloquer automatiquement
+  NOTIFY_RADIUS_M: 200,  // mètres pour ouvrir la fiche automatiquement
+  notified: new Set()    // sites déjà notifiés pour éviter le spam
+};
+
+function haversineM(lat1, lon1, lat2, lon2) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (lat2 - lat1) * r;
+  const dLon = (lon2 - lon1) * r;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*r) * Math.cos(lat2*r) * Math.sin(dLon/2)**2;
+  return R * 2 * Math.asin(Math.sqrt(a));
+}
+
+function startGeolocation() {
+  if (!navigator.geolocation) {
+    showGeoStatus('Géolocalisation non supportée sur cet appareil', 'warn');
+    return;
+  }
+
+  showGeoStatus('Localisation en cours…', 'info');
+
+  GEO.watchId = navigator.geolocation.watchPosition(
+    onGeoSuccess,
+    onGeoError,
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+  );
+}
+
+function onGeoSuccess(pos) {
+  const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+  GEO.lastPos = { lat, lon };
+
+  // Update or create user marker
+  if (!GEO.userMarker) {
+    const userIcon = L.divIcon({
+      html: `<div style="
+        width:16px;height:16px;
+        background:#4A9EFF;
+        border:3px solid white;
+        border-radius:50%;
+        box-shadow:0 0 0 4px rgba(74,158,255,.3);
+      "></div>`,
+      iconSize: [16,16], iconAnchor: [8,8], className: ''
+    });
+    GEO.userMarker = L.marker([lat, lon], { icon: userIcon, zIndexOffset: 1000 }).addTo(state.map);
+
+    // Accuracy circle
+    GEO.accuracyCircle = L.circle([lat, lon], {
+      radius: accuracy,
+      color: '#4A9EFF', fillColor: '#4A9EFF',
+      fillOpacity: 0.08, weight: 1, opacity: 0.3
+    }).addTo(state.map);
+
+    // First fix: center map on user
+    state.map.setView([lat, lon], 15);
+    showGeoStatus(`Position obtenue · précision ${Math.round(accuracy)}m`, 'ok');
+  } else {
+    GEO.userMarker.setLatLng([lat, lon]);
+    GEO.accuracyCircle.setLatLng([lat, lon]).setRadius(accuracy);
+  }
+
+  updateGeoDistances(lat, lon);
+  checkProximity(lat, lon);
+}
+
+function onGeoError(err) {
+  const msgs = {
+    1: 'Permission refusée — active la localisation dans les réglages',
+    2: 'Position indisponible — vérifie ton GPS',
+    3: 'Délai dépassé — réessaie en extérieur'
+  };
+  showGeoStatus(msgs[err.code] || 'Erreur de localisation', 'warn');
+}
+
+function checkProximity(lat, lon) {
+  LORE_SITES.forEach(site => {
+    if (state.unlocked.has(site.id)) return;
+    const dist = haversineM(lat, lon, site.lat, site.lon);
+
+    // Auto-unlock à 80m
+    if (dist <= GEO.UNLOCK_RADIUS_M) {
+      state.currentSite = site.id;
+      unlockCurrentSite();
+      showProximityToast(site.name);
+      return;
+    }
+
+    // Ouvre la fiche à 200m (une seule fois)
+    if (dist <= GEO.NOTIFY_RADIUS_M && !GEO.notified.has(site.id)) {
+      GEO.notified.add(site.id);
+      openSite(site.id);
+      showGeoStatus(`${site.name} à ${Math.round(dist)}m`, 'ok');
+    }
+  });
+}
+
+function updateGeoDistances(lat, lon) {
+  // Met à jour la fiche ouverte si pertinent
+  if (!state.currentSite) return;
+  const site = LORE_SITES.find(s => s.id === state.currentSite);
+  if (!site || state.unlocked.has(site.id)) return;
+  const dist = Math.round(haversineM(lat, lon, site.lat, site.lon));
+  const distEl = document.getElementById('sheet-dist');
+  if (distEl) distEl.textContent = `${site.chapter}/V · à ${dist}m · (seuil : ${GEO.UNLOCK_RADIUS_M}m)`;
+
+  // Active/désactive le bouton simuler selon si géoloc active
+  const btn = document.getElementById('btn-unlock');
+  if (btn && !btn.disabled) {
+    btn.textContent = dist <= GEO.UNLOCK_RADIUS_M
+      ? 'Débloquer ce chapitre'
+      : `Vous êtes à ${dist}m — approchez-vous (${GEO.UNLOCK_RADIUS_M}m requis)`;
+  }
+}
+
+// ── Toast géoloc ────────────────────────────────
+function showGeoStatus(msg, type) {
+  let el = document.getElementById('geo-status');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'geo-status';
+    el.style.cssText = `
+      position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+      z-index:9000; padding:6px 14px; border-radius:100px;
+      font-size:0.72rem; font-weight:500; white-space:nowrap;
+      transition:opacity 0.3s; pointer-events:none;
+      font-family:'Inter',sans-serif;
+    `;
+    document.body.appendChild(el);
+  }
+  const colors = {
+    ok:   'background:rgba(33,100,131,.9);color:#FDE7C2;',
+    warn: 'background:rgba(200,80,60,.85);color:white;',
+    info: 'background:rgba(5,30,41,.9);color:#E5F25F;border:1px solid rgba(229,242,95,.3);'
+  };
+  el.style.cssText += colors[type] || colors.info;
+  el.textContent = msg;
+  el.style.opacity = '1';
+  if (type === 'ok') setTimeout(() => { el.style.opacity = '0'; }, 3000);
+}
+
+function showProximityToast(name) {
+  const t = document.getElementById('xp-toast');
+  t.textContent = `📍 ${name} débloqué !`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Bouton géoloc sur la carte ────────────────
+function addGeoButton() {
+  const btn = L.control({ position: 'bottomright' });
+  btn.onAdd = () => {
+    const div = L.DomUtil.create('div');
+    div.innerHTML = `
+      <button id="geo-btn" onclick="toggleGeo()" style="
+        width:42px; height:42px;
+        background:#051E29; border:1px solid rgba(253,231,194,.2);
+        border-radius:8px; cursor:pointer;
+        display:flex; align-items:center; justify-content:center;
+        box-shadow:0 2px 8px rgba(0,0,0,.4);
+      " title="Ma position">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5F25F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>
+          <path d="M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
+        </svg>
+      </button>`;
+    L.DomEvent.disableClickPropagation(div);
+    return div;
+  };
+  btn.addTo(state.map);
+}
+
+function toggleGeo() {
+  if (GEO.watchId !== null) {
+    navigator.geolocation.clearWatch(GEO.watchId);
+    GEO.watchId = null;
+    if (GEO.userMarker) { GEO.userMarker.remove(); GEO.userMarker = null; }
+    if (GEO.accuracyCircle) { GEO.accuracyCircle.remove(); GEO.accuracyCircle = null; }
+    GEO.lastPos = null;
+    document.getElementById('geo-btn').style.background = '#051E29';
+    showGeoStatus('Géolocalisation arrêtée', 'info');
+  } else {
+    document.getElementById('geo-btn').style.background = 'rgba(33,100,131,.5)';
+    startGeolocation();
+  }
+}
+</script>
+</body>
+</html>
